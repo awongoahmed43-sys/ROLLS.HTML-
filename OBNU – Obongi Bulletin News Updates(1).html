@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OBNU – Obongi Bulletin News Updates</title>
+<style>
+:root{--green:#0f6b4b;--gold:#e0a526;--ink:#1d2430;--muted:#6b7280;--bg:#f6f7f9;--card:#fff;--line:#e5e7eb;--danger:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5}
+header{background:var(--green);color:#fff;position:sticky;top:0;z-index:10;padding-top:env(safe-area-inset-top,0px)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0}
+.brand{font-weight:800;font-size:20px}
+.brand span{color:var(--gold)}
+.brand small{font-weight:500;font-size:12px;opacity:.85;margin-left:6px}
+nav a{color:#fff;text-decoration:none;margin-left:14px;font-weight:500;opacity:.9;cursor:pointer}
+nav a.active,nav a:hover{opacity:1;text-decoration:underline}
+main{padding:24px 0 48px;min-height:70vh}
+h1,h2,h3{line-height:1.2}
+.hero{background:linear-gradient(135deg,var(--green),#0b4d36);color:#fff;border-radius:14px;padding:32px;margin-bottom:24px}
+.hero h1{margin:0 0 8px;font-size:30px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.card,.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card{display:flex;flex-direction:column;gap:8px}
+.card h3{margin:0;font-size:18px}
+.card p{margin:0;color:#374151}
+.tag{font-size:12px;font-weight:600;background:#e7f4ee;color:var(--green);padding:2px 8px;border-radius:999px;align-self:flex-start}
+.tag.promo{background:#fff4d6;color:#8a5a00}
+.meta{font-size:13px;color:var(--muted)}
+.btn{display:inline-block;background:var(--green);color:#fff;border:1px solid var(--green);border-radius:8px;padding:9px 14px;font:600 14px system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.btn.ghost{background:#fff;color:var(--green)}
+.btn.light{background:#fff;color:var(--green);border-color:#fff}
+.btn.outline-light{background:transparent;color:#fff;border-color:#fff}
+.btn.danger{background:var(--danger);border-color:var(--danger)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid #cfd4dc;border-radius:8px;font:inherit;background:#fff}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.check{display:flex;gap:8px;align-items:center;font-weight:500;margin-top:12px}
+.check input{width:auto}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;font-size:14px}
+.chip.on{background:var(--green);color:#fff;border-color:var(--green)}
+.two{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+@media(max-width:760px){.two{grid-template-columns:1fr}.hero h1{font-size:24px}}
+.body{white-space:pre-line;font-size:17px;margin-top:16px}
+.notice{padding:10px 12px;border-radius:8px;font-size:14px;margin:10px 0}
+.notice.err{background:#fde8e6;color:var(--danger)}
+.notice.ok{background:#e7f4ee;color:var(--green)}
+.table{width:100%;border-collapse:collapse}
+.table td{padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.empty{color:var(--muted);padding:20px 0}
+footer{background:#111827;color:#cbd5e1;padding:24px 0;font-size:14px;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <div class="brand">OBNU<span>.</span><small>Obongi Bulletin News Updates</small></div>
+    <nav>
+      <a data-go="home">Home</a>
+      <a data-go="news">News</a>
+      <a data-go="businesses">Businesses</a>
+      <a data-go="promotions">Promotions</a>
+      <a data-go="admin" id="adminLink" hidden>Admin</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap" id="app"></main>
+
+<footer><div class="wrap">© OBNU · Obongi Bulletin News Updates</div></footer>
+
+<script>
+/* ---------- Config ---------- */
+const CATS = {
+  news: ['Local News','Business','Education','Health','Government','Events'],
+  biz:  ['Shops','Restaurants','Hotels','Health','Services','Agriculture','Transport']
+};
+
+const SCHEMA = {
+  news: { label:'News', single:'News story', fields:[
+      {k:'title',label:'Headline',req:1},
+      {k:'category',label:'Category',type:'select',options:CATS.news},
+      {k:'author',label:'Author'},
+      {k:'date',label:'Publish date',type:'date'},
+      {k:'summary',label:'Summary',type:'textarea',req:1},
+      {k:'body',label:'Full story',type:'textarea'},
+      {k:'published',label:'Published (visible to the public)',type:'checkbox'}],
+    title:r=>r.title,
+    sub:r=>`${r.published?'Live':'Draft'} · ${r.category||''} · ${r.date||''}` },
+  business: { label:'Businesses', single:'Business', fields:[
+      {k:'name',label:'Business name',req:1},
+      {k:'category',label:'Category',type:'select',options:CATS.biz},
+      {k:'location',label:'Location'},
+      {k:'phone',label:'Phone'},
+      {k:'website',label:'Website (https://…)',type:'url'},
+      {k:'description',label:'About',type:'textarea'}],
+    title:r=>r.name,
+    sub:r=>`${r.category||''} · ${r.location||''}` },
+  promo: { label:'Promotions', single:'Promotion', fields:[
+      {k:'title',label:'Promotion title',req:1},
+      {k:'businessId',label:'Linked business',type:'select',from:'business',req:1},
+      {k:'discount',label:'Offer (e.g. 20% off)'},
+      {k:'start',label:'Starts',type:'date'},
+      {k:'end',label:'Ends',type:'date'},
+      {k:'details',label:'Details',type:'textarea'}],
+    title:r=>r.title,
+    sub:r=>`${bizName(r.businessId)} · until ${r.end||'further notice'}` }
+};
+
+/* ---------- State ---------- */
+const S = {
+  db:null, user:null, canEdit:false,
+  news:[], business:[], promo:[],
+  ready:{}, loaded:false, err:'', timer:null,
+  view:'home', id:null,
+  newsCat:'All', bizCat:'All', q:'',
+  tab:'news', editId:null, msg:'', msgType:'ok'
+};
+
+/* ---------- Helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => /^https:\/\//i.test(u || '') ? esc(u) : '#';
+const today = () => {
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+};
+const bizName = id => (S.business.find(b => b.id === id) || {}).name || 'Business unavailable';
+const pubNews = () => S.news.filter(n => n.published)
+  .sort((a,b) => String(b.date||'').localeCompare(String(a.date||'')));
+const activePromos = () => {
+  const t = today();
+  return S.promo.filter(p => (!p.start || p.start <= t) && (!p.end || p.end >= t));
+};
+
+/* ---------- Cards ---------- */
+const newsCard = n => `
+  <article class="card">
+    <span class="tag">${esc(n.category)}</span>
+    <h3>${esc(n.title)}</h3>
+    <div class="meta">${esc(n.author || 'OBNU Desk')} · ${esc(n.date)}</div>
+    <p>${esc(n.summary)}</p>
+    <div><button class="btn sm ghost" data-go="article" data-id="${esc(n.id)}">Read more</button></div>
+  </article>`;
+
+const bizCard = b => `
+  <article class="card">
+    <span class="tag">${esc(b.category)}</span>
+    <h3>${esc(b.name)}</h3>
+    <div class="meta">${esc(b.location)}</div>
+    <p>${esc(b.description)}</p>
+    <div class="toolbar" style="margin:0">
+      <button class="btn sm ghost" data-go="business" data-id="${esc(b.id)}">View details</button>
+      ${b.phone ? `<a class="btn sm" href="tel:${esc(b.phone)}">Call</a>` : ''}
+    </div>
+  </article>`;
+
+const promoCard = p => `
+  <article class="card">
+    <span class="tag promo">${esc(p.discount || 'Offer')}</span>
+    <h3>${esc(p.title)}</h3>
+    <div class="meta"><a href="#" data-go="business" data-id="${esc(p.businessId)}">${esc(bizName(p.businessId))}</a> · valid until ${esc(p.end || 'further notice')}</div>
+    <p>${esc(p.details)}</p>
+  </article>`;
+
+const grid = (items, fn, msg) => items.length
+  ? `<div class="grid">${items.map(fn).join('')}</div>`
+  : `<p class="empty">${msg}</p>`;
+
+const chips = (list, cur, act) => `<div class="filters">${['All', ...list].map(c =>
+  `<button class="chip ${c === cur ? 'on' : ''}" data-act="${act}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+
+function bizList(){
+  const q = S.q.trim().toLowerCase();
+  const list = S.business.filter(b =>
+    (S.bizCat === 'All' || b.category === S.bizCat) &&
+    (!q || [b.name,b.location,b.category,b.description].join(' ').toLowerCase().includes(q)));
+  return grid(list, bizCard, 'No businesses match your search yet.');
+}
+
+/* ---------- Public views ---------- */
+const V = {
+  home(){
+    return `
+    <section class="hero">
+      <h1>Obongi Bulletin News Updates</h1>
+      <p>Local news, business listings and promotions for Obongi District, all in one place.</p>
+      <div class="toolbar">
+        <a class="btn light" data-go="news">Read the news</a>
+        <a class="btn outline-light" data-go="businesses">Find businesses</a>
+      </div>
+    </section>
+    <h2>Latest news</h2>
+    ${grid(pubNews().slice(0,3), newsCard, 'No published news yet.')}
+    <h2 style="margin-top:28px">Active promotions</h2>
+    ${grid(activePromos().slice(0,3), promoCard, 'No active promotions right now.')}`;
+  },
+
+  news(){
+    const list = pubNews().filter(n => S.newsCat === 'All' || n.category === S.newsCat);
+    return `<h1>News</h1>${chips(CATS.news, S.newsCat, 'ncat')}
+      ${grid(list, newsCard, 'No stories in this category yet.')}`;
+  },
+
+  article(){
+    const n = pubNews().find(x => x.id === S.id);
+    if(!n) return `<p class="empty">This story is not available.</p>`;
+    return `<a class="btn sm ghost" data-go="news">← Back to news</a>
+      <article class="panel" style="margin-top:14px">
+        <span class="tag">${esc(n.category)}</span>
+        <h1>${esc(n.title)}</h1>
+        <div class="meta">${esc(n.author || 'OBNU Desk')} · ${esc(n.date)}</div>
+        <div class="body">${esc(n.body || n.summary)}</div>
+      </article>`;
+  },
+
+  businesses(){
+    return `<h1>Business directory</h1>
+      <p class="meta">Shops, hotels, services and more across Obongi.</p>
+      <div class="toolbar"><input id="bizQ" placeholder="Search by name, location or service" value="${esc(S.q)}" style="max-width:360px"></div>
+      ${chips(CATS.biz, S.bizCat, 'bcat')}
+      <div id="bizList">${bizList()}</div>`;
+  },
+
+  business(){
+    const b = S.business.find(x => x.id === S.id);
+    if(!b) return `<p class="empty">This business is not available.</p>`;
+    const ps = activePromos().filter(p => p.businessId === b.id);
+    return `<a class="btn sm ghost" data-go="businesses">← All businesses</a>
+      <section class="panel" style="margin-top:14px">
+        <span class="tag">${esc(b.category)}</span>
+        <h1>${esc(b.name)}</h1>
+        <p class="meta">${esc(b.location)}${b.phone ? ' · ' + esc(b.phone) : ''}</p>
+        <p>${esc(b.description)}</p>
+        <div class="toolbar">
+          ${b.website ? `<a class="btn sm" href="${safeUrl(b.website)}" target="_blank" rel="noopener">Visit website</a>` : ''}
+          ${b.phone ? `<a class="btn sm ghost" href="tel:${esc(b.phone)}">Call</a>` : ''}
+        </div>
+      </section>
+      <h2>Promotions from ${esc(b.name)}</h2>
+      ${grid(ps, promoCard, 'No active promotions from this business.')}`;
+  },
+
+  promotions(){
+    return `<h1>Promotions</h1>
+      <p class="meta">Current offers from businesses in Obongi.</p>
+      ${grid(activePromos(), promoCard, 'No active promotions right now.')}`;
+  },
+
+  admin(){
+    if(!S.canEdit){
+      return `<section class="panel" style="max-width:420px;margin:0 auto">
+        <h2 style="margin-top:0">Admins only</h2>
+        <p>This area is for OBNU administrators.</p></section>`;
+    }
+    return adminView();
+  }
+};
+
+/* ---------- Admin ---------- */
+function fieldHTML(f, cur){
+  const v = cur[f.k] ?? '', req = f.req ? 'required' : '';
+  if(f.type === 'checkbox')
+    return `<label class="check"><input type="checkbox" name="${f.k}" ${cur[f.k] ? 'checked' : ''}> ${esc(f.label)}</label>`;
+  const head = `<label>${esc(f.label)}</label>`;
+  if(f.type === 'textarea')
+    return `${head}<textarea name="${f.k}" ${req}>${esc(v)}</textarea>`;
+  if(f.type === 'select'){
+    const opts = f.options ? f.options.map(o => [o, o]) : S[f.from].map(x => [x.id, x.name]);
+    return `${head}<select name="${f.k}" ${req}><option value="">Select…</option>${
+      opts.map(([val, l]) => `<option value="${esc(val)}" ${val === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  }
+  return `${head}<input name="${f.k}" type="${f.type || 'text'}" value="${esc(v)}" ${req}>`;
+}
+
+function adminList(){
+  const sc = SCHEMA[S.tab], items = S[S.tab];
+  if(!items.length) return `<p class="empty">Nothing here yet. Use the form to add one.</p>`;
+  return `<table class="table">${items.map(x => `
+    <tr>
+      <td><strong>${esc(sc.title(x))}</strong><div class="meta">${esc(sc.sub(x))}</div></td>
+      <td style="white-space:nowrap;text-align:right">
+        <button class="btn sm ghost" data-act="edit" data-id="${esc(x.id)}">Edit</button>
+        <button class="btn sm danger" data-act="del" data-id="${esc(x.id)}">Delete</button>
+      </td>
+    </tr>`).join('')}</table>`;
+}
+
+function adminView(){
+  const t = S.tab, sc = SCHEMA[t];
+  const cur = S.editId ? (S[t].find(x => x.id === S.editId) || {}) : {};
+  const msg = S.msg ? `<div class="notice ${S.msgType === 'err' ? 'err' : 'ok'}">${esc(S.msg)}</div>` : '';
+  S.msg = '';
+  return `
+  <h1 style="margin:0 0 8px">Admin dashboard</h1>
+  <div class="toolbar">${Object.keys(SCHEMA).map(k =>
+    `<button class="chip ${k === t ? 'on' : ''}" data-act="tab" data-type="${k}">${SCHEMA[k].label} (${S[k].length})</button>`).join('')}</div>
+  ${msg}
+  <div class="two">
+    <section class="panel">
+      <h3 style="margin-top:0">${S.editId ? 'Edit' : 'New'} ${sc.single}</h3>
+      <form id="adminForm" data-type="${t}" data-id="${esc(S.editId || '')}">
+        ${sc.fields.map(f => fieldHTML(f, cur)).join('')}
+        <div class="toolbar">
+          <button class="btn" type="submit">${S.editId ? 'Save changes' : 'Publish'}</button>
+          ${S.editId ? '<button class="btn ghost" type="button" data-act="new">Cancel</button>' : ''}
+        </div>
+      </form>
+    </section>
+    <section class="panel">
+      <h3 style="margin-top:0">All ${sc.label.toLowerCase()}</h3>
+      <div id="alist">${adminList()}</div>
+    </section>
+  </div>`;
+}
+
+/* ---------- Rendering ---------- */
+function render(){
+  const note = S.err ? `<div class="notice err">${esc(S.err)}</div>` : '';
+  const body = S.loaded ? (V[S.view] || V.home)() : `<p class="empty">Loading…</p>`;
+  $('#app').innerHTML = note + body;
+  const parent = {article:'news', business:'businesses'}[S.view] || S.view;
+  document.querySelectorAll('nav a[data-go]').forEach(a => a.classList.toggle('active', a.dataset.go === parent));
+  $('#adminLink').hidden = !S.canEdit;
+}
+
+/* ---------- Data (shared realtime store) ---------- */
+function watch(name){
+  return S.db.collection(name).onSnapshot(snap => {
+    S[name] = snap.docs.filter(d => d.exists).map(d => ({ ...d.data(), id: d.id }));
+    S.ready[name] = true;
+    if(!S.loaded && ['news','business','promo'].every(k => S.ready[k])){
+      S.loaded = true; S.err = ''; clearTimeout(S.timer);
+    }
+    if(S.view === 'admin'){
+      const el = $('#alist'); if(el) el.innerHTML = adminList();
+    } else render();
+  }, e => { S.err = e.message || 'Content could not be loaded.'; render(); });
+}
+
+async function saveRecord(t, rec, id){
+  const col = S.db.collection(t);
+  if(id) await col.doc(id).update(rec);
+  else await col.add({ ...rec, createdAt: new Date().toISOString() });
+}
+
+/* ---------- Events ---------- */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-go],[data-act]');
+  if(!el) return;
+  e.preventDefault();
+  const { go, act, id, cat, type } = el.dataset;
+  if(go){ S.view = go; S.id = id || null; window.scrollTo(0,0); return render(); }
+  if(act === 'ncat'){ S.newsCat = cat; return render(); }
+  if(act === 'bcat'){ S.bizCat = cat; return render(); }
+  if(act === 'tab'){ S.tab = type; S.editId = null; return render(); }
+  if(act === 'edit'){ S.editId = id; S.msg = ''; return render(); }
+  if(act === 'new'){ S.editId = null; return render(); }
+  if(act === 'del'){
+    if(!confirm('Delete this item? This cannot be undone.')) return;
+    try{
+      await S.db.collection(S.tab).doc(id).delete();
+      if(S.editId === id) S.editId = null;
+      S.msg = 'Deleted.'; S.msgType = 'ok';
+    }catch(err){ S.msg = err.message || 'Could not delete.'; S.msgType = 'err'; }
+    return render();
+  }
+});
+
+document.addEventListener('input', e => {
+  if(e.target.id === 'bizQ'){
+    S.q = e.target.value;
+    const el = $('#bizList'); if(el) el.innerHTML = bizList();
+  }
+});
+
+document.addEventListener('submit', async e => {
+  const f = e.target;
+  if(f.id !== 'adminForm') return;
+  e.preventDefault();
+  if(!S.canEdit || !S.db) return;
+  const t = f.dataset.type, sc = SCHEMA[t], fd = new FormData(f), rec = {};
+  sc.fields.forEach(x => {
+    rec[x.k] = x.type === 'checkbox' ? fd.get(x.k) === 'on' : String(fd.get(x.k) ?? '').trim();
+  });
+  if(t === 'news' && !rec.date) rec.date = today();
+  const btn = f.querySelector('button[type=submit]'); if(btn) btn.disabled = true;
+  try{
+    await saveRecord(t, rec, f.dataset.id);
+    S.msg = `${sc.single} ${f.dataset.id ? 'updated' : 'published'}.`; S.msgType = 'ok';
+    S.editId = null;
+  }catch(err){
+    S.msg = err.message || 'Could not save. Please try again.'; S.msgType = 'err';
+  }
+  render();
+});
+
+/* ---------- Start ---------- */
+async function init(){
+  S.timer = setTimeout(() => {
+    if(!S.loaded){ S.err = 'Content is still loading. Check your connection or try again shortly.'; render(); }
+  }, 10000);
+
+  S.db = (await window.claude?.use('db')) ?? null;
+  S.user = (await window.claude?.use('user')) ?? null;
+  try{ S.canEdit = S.user ? !!(await S.user.canEdit()) : false; }
+  catch(e){ S.canEdit = false; }
+
+  if(!S.db){
+    S.loaded = true; clearTimeout(S.timer);
+    S.err = 'Content could not be loaded in this view.';
+    return render();
+  }
+  ['news','business','promo'].forEach(watch);
+  render();
+}
+
+render();
+init();
+</script>
+</body>
+</html>
